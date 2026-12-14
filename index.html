@@ -1,0 +1,830 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>SkyRace 3D</title>
+<style>
+:root{--op:.6;--sz:1}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1e3a;font-family:system-ui,sans-serif;color:#fff;touch-action:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+.scr,#hud,#pause{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.on{display:flex!important}
+.card{background:rgba(10,25,50,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.18);border-radius:18px;padding:20px;width:410px;max-width:94vw;max-height:92vh;overflow:auto;display:flex;flex-direction:column;gap:10px;touch-action:pan-y}
+h1{margin:0;font-size:32px;letter-spacing:3px;text-align:center}h2{margin:0;font-size:20px}
+.b{padding:12px;border:0;border-radius:12px;background:#2f7bff;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
+.b.s{background:rgba(255,255,255,.14)}.b:disabled{opacity:.4}
+input,select,textarea{padding:11px;border-radius:10px;border:1px solid rgba(255,255,255,.25);background:rgba(255,255,255,.1);color:#fff;font-size:15px;user-select:text;-webkit-user-select:text;width:100%;font-family:inherit}
+textarea{height:68px;resize:none;font-size:12px;font-family:monospace}
+select option{color:#000}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.sw{width:34px;height:34px;border-radius:50%;border:3px solid transparent;flex:none;cursor:pointer}.sw.a{border-color:#fff;transform:scale(1.1)}
+.opt{padding:10px;border-radius:10px;background:rgba(255,255,255,.1);border:2px solid transparent;cursor:pointer;font-weight:600;display:flex;justify-content:space-between;align-items:center}.opt.a{border-color:#4da3ff;background:rgba(77,163,255,.2)}
+small,#msg{opacity:.85;font-size:12px}#msg{color:#ffb4b4;min-height:16px}
+.pl{display:flex;justify-content:space-between;padding:8px 10px;background:rgba(255,255,255,.08);border-radius:8px;font-size:14px}
+#hud{pointer-events:none;display:none}
+#hud .t{position:absolute;font-weight:700;text-shadow:0 2px 6px #000}
+#spd{left:18px;top:14px;font-size:24px}#lap{left:18px;top:46px;font-size:16px}#tm{left:18px;top:70px;font-size:16px}
+#puHud{left:18px;top:98px;font-size:15px;color:#7dffb3}
+#rank{right:70px;top:14px;font-size:24px}#net{left:50%;top:14px;transform:translateX(-50%);color:#ffd27d;font-size:14px}
+#big{left:0;right:0;top:28%;text-align:center;font-size:58px}
+#barw{position:absolute;left:50%;bottom:16px;width:min(260px,42vw);height:10px;transform:translateX(-50%);background:rgba(255,255,255,.2);border-radius:6px;overflow:hidden}#bar{height:100%;width:100%;background:linear-gradient(90deg,#ffb347,#ff5e3a)}
+#bPause{position:absolute;right:calc(14px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.5);background:rgba(0,0,0,.35);color:#fff;font-size:18px;pointer-events:auto}
+#stick,.tb{display:none;position:absolute;pointer-events:auto;opacity:var(--op);touch-action:none}
+body.touch #stick,body.touch .tb{display:block}
+#stick{left:calc(24px + env(safe-area-inset-left));bottom:calc(68px + env(safe-area-inset-bottom));width:calc(150px*var(--sz));height:calc(150px*var(--sz));border-radius:50%;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.5)}
+#knob{position:absolute;left:30%;top:30%;width:40%;height:40%;border-radius:50%;background:rgba(255,255,255,.7)}
+.tb{width:calc(82px*var(--sz));height:calc(82px*var(--sz));border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(255,255,255,.18);color:#fff;font-weight:800;font-size:13px}
+.tb.d{background:rgba(255,160,60,.75)}
+#bBoost{right:calc(24px + env(safe-area-inset-right));bottom:calc(96px + env(safe-area-inset-bottom))}
+#bBrake{right:calc(24px + 96px*var(--sz) + env(safe-area-inset-right));bottom:calc(68px + env(safe-area-inset-bottom))}
+#pause{background:rgba(0,0,0,.45);z-index:5}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="menu" class="scr on"><div class="card">
+<h1>SKYRACE 3D</h1>
+<input id="name" maxlength="14" placeholder="Dein Pilotenname" autocomplete="off">
+<button class="b" id="bSolo">Rennen starten (vs. KI)</button>
+<button class="b s" id="bTrain">Training (freies Fliegen)</button>
+<div class="row"><button class="b s" id="bP2pHost">Lokal Host (Invite)</button><button class="b s" id="bP2pJoin">Beitreten</button></div>
+<button class="b s" id="bHangar">Hangar, Flugzeuge &amp; Farben</button>
+<div id="msg"></div>
+<small>PC: W/S Nase · A/D Rollen · Leertaste Boost · Shift Bremse · Touch-Stick auf iPad/Mobil</small>
+</div></div>
+
+<div id="hangar" class="scr"><div class="card">
+<h2>Hangar &amp; Farben</h2>
+<div>Punkte: <b id="pts">0</b> <small>(alle Flugzeuge freigeschaltet)</small></div>
+<div id="planes" style="display:flex;flex-direction:column;gap:6px"></div>
+<div>Lackierung / Farbe</div>
+<div class="row" id="livs" style="justify-content:flex-start;flex-wrap:wrap"></div>
+<div>KI-Schwierigkeit</div>
+<select id="diff"><option value="easy">Leicht</option><option value="normal" selected>Normal</option><option value="hard">Schwer</option></select>
+<div>Touch-Steuerung</div>
+<select id="touch"><option value="auto">Automatisch</option><option value="on">Immer an</option><option value="off">Aus</option></select>
+<button class="b" id="bBack">Speichern &amp; Zurück</button>
+</div></div>
+
+<div id="p2p" class="scr"><div class="card">
+<h2 id="p2pTitle">Lokaler Mehrspieler (Serverlos)</h2>
+<small id="p2pStep">1. Kopiere deinen Invite-Code und schicke ihn deinem Mitspieler:</small>
+<textarea id="outCode" readonly placeholder="Generiere Verbindungscode..."></textarea>
+<button class="b s" id="bCopyOut">Code kopieren</button>
+<small id="p2pStep2">2. Antwort-Code vom Mitspieler hier einfügen:</small>
+<textarea id="inCode" placeholder="Code hier einfügen..."></textarea>
+<button class="b" id="bApplyIn">Verbinden</button>
+<div id="p2pStatus" class="pl"><span>Status:</span><b id="p2pState">Warte...</b></div>
+<button class="b" id="bStartP2P" disabled>Rennen starten</button>
+<button class="b s" id="bLeaveP2P">Abbrechen</button>
+</div></div>
+
+<div id="res" class="scr"><div class="card">
+<h2 id="rtitle">Ergebnis</h2>
+<div id="rlist" style="display:flex;flex-direction:column;gap:6px"></div>
+<button class="b" id="rAgain">Nochmal</button>
+<button class="b s" id="rMenu">Hauptmenü</button>
+</div></div>
+
+<div id="hud">
+<div class="t" id="spd"></div><div class="t" id="lap"></div><div class="t" id="tm"></div>
+<div class="t" id="puHud"></div><div class="t" id="rank"></div><div class="t" id="net"></div><div class="t" id="big"></div>
+<div id="barw"><div id="bar"></div></div>
+<button id="bPause">❚❚</button>
+<div id="stick"><div id="knob"></div></div>
+<button class="tb" id="bBoost">BOOST</button><button class="tb" id="bBrake">BREMSE</button>
+</div>
+
+<div id="pause" class="scr" style="z-index:5"><div class="card"><h2>Pause</h2>
+<button class="b" id="bResume">Weiter</button>
+<button class="b s" id="bRestart">Neustart</button>
+<button class="b s" id="bQuit">Rennen verlassen</button>
+</div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+'use strict';
+
+// ==========================================
+// 1. STRECKENDATEN (3D-MAP & POWERUPS)
+// ==========================================
+const T = { N: 12, R: 58, LAPS: 3, pts: [], obs: [], bring: [], powerups: [] };
+for (let i = 0; i < T.N; i++) {
+  const a = (i / T.N) * Math.PI * 2;
+  T.pts.push({
+    x: Math.cos(a) * 900 * (1 + 0.2 * Math.sin(a * 3)),
+    y: 200 + 70 * Math.sin(a * 2) + 40 * Math.cos(a * 5),
+    z: Math.sin(a) * 600 * (1 + 0.2 * Math.cos(a * 2))
+  });
+}
+T.ground = (x, z) => 38 + 28 * Math.sin(x * 0.003) * Math.cos(z * 0.004) + 10 * Math.sin(x * 0.011 + z * 0.007);
+
+let seed = 7;
+const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+for (let i = 0; i < 40; i++) {
+  const a = rnd() * 6.283, d = 1300 + rnd() * 1500;
+  T.obs.push({ k: 'm', x: Math.cos(a) * d * 1.2, z: Math.sin(a) * d * 0.9, r: 100 + rnd() * 130, h: 220 + rnd() * 380 });
+}
+for (let i = 0; i < 8; i++) {
+  const a = rnd() * 6.283, d = rnd() * 300;
+  T.obs.push({ k: 'm', x: Math.cos(a) * d, z: Math.sin(a) * d, r: 90 + rnd() * 60, h: 140 + rnd() * 120 });
+}
+for (let i = 0; i < 36; i++) {
+  const p = T.pts[i % T.N], a = rnd() * 6.283, d = 120 + rnd() * 120, r = 14 + rnd() * 16, h = p.y + 30 + rnd() * 160;
+  if (i % T.N === 11) continue;
+  T.obs.push({ k: 'b', x: p.x + Math.cos(a) * d, z: p.z + Math.sin(a) * d, r, h });
+}
+for (let i = 0; i < T.N; i++) {
+  const a = T.pts[i], b = T.pts[(i + 1) % T.N];
+  T.bring.push({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, z: (a.z + b.z) / 2 });
+  // Powerup-Spawns leicht versetzt auf der Strecke
+  const types = ['turbo', 'shield', 'magnet'];
+  T.powerups.push({
+    id: i,
+    type: types[i % 3],
+    x: a.x * 0.35 + b.x * 0.65 + (i % 2 ? 22 : -22),
+    y: a.y * 0.35 + b.y * 0.65 + 8,
+    z: a.z * 0.35 + b.z * 0.65
+  });
+}
+T.slot = i => {
+  const a = T.pts[T.N - 1], b = T.pts[0];
+  let dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+  const l = Math.hypot(dx, dy, dz);
+  dx /= l; dy /= l; dz /= l;
+  const rl = Math.hypot(dx, dz) || 1, c = (i % 5) - 2, w = Math.floor(i / 5), back = 90 + w * 45;
+  return { x: a.x - dx * back - (dz / rl) * c * 30, y: a.y - dy * back, z: a.z - dz * back + (dx / rl) * c * 30 };
+};
+
+// ==========================================
+// 2. FLUGZEUGE, FARBEN & SPEICHERSTAND
+// ==========================================
+const PLANES = [
+  { id: 'falcon', name: 'F-16 Falcon', desc: 'Ausgewogen · Top-Speed 210', speed: 210, turn: 2.1, boost: 1.55 },
+  { id: 'viper', name: 'X-29 Viper', desc: 'Extrem wendig · Kurvenjäger', speed: 198, turn: 2.7, boost: 1.50 },
+  { id: 'nova', name: 'SR-72 Nova', desc: 'Hyperschall · Maximaler Boost', speed: 228, turn: 1.75, boost: 1.75 }
+];
+const LIVERIES = [
+  { name: 'Cobalt Blau', main: 0x2f7bff, accent: 0xffffff },
+  { name: 'Crimson Rot', main: 0xff3b30, accent: 0xffd60a },
+  { name: 'Cyber Neon', main: 0x00f5d4, accent: 0x1b1b2f },
+  { name: 'Stealth Gold', main: 0x22252a, accent: 0xffb703 },
+  { name: 'Plasma Violett', main: 0x9b5de5, accent: 0xf15bb5 },
+  { name: 'Arctic Weiß', main: 0xf8f9fa, accent: 0x0077b6 }
+];
+
+let cfg = { name: 'Pilot', pl: 'falcon', lv: 0, diff: 'normal', touch: 'auto', pts: 0 };
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('skyrace_cfg') || '{}')); } catch (e) {}
+const saveCfg = () => localStorage.setItem('skyrace_cfg', JSON.stringify(cfg));
+
+// ==========================================
+// 3. THREE.JS SZENE & 3D-WELT GENERIERUNG
+// ==========================================
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x163b70);
+scene.fog = new THREE.FogExp2(0x163b70, 0.00038);
+
+const camera = new THREE.PerspectiveCamera(68, innerWidth / innerHeight, 1, 6000);
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// Licht
+scene.add(new THREE.HemisphereLight(0xaad4ff, 0x1b3b2b, 1.1));
+const sun = new THREE.DirectionalLight(0xfff4d6, 1.2);
+sun.position.set(800, 1400, 600);
+scene.add(sun);
+
+// Terrain-Mesh (3D Landschaft + Wasser)
+const gGeo = new THREE.PlaneGeometry(7500, 7500, 120, 120);
+gGeo.rotateX(-Math.PI / 2);
+const posAttr = gGeo.attributes.position;
+const colors = [];
+for (let i = 0; i < posAttr.count; i++) {
+  const x = posAttr.getX(i), z = posAttr.getZ(i);
+  const y = T.ground(x, z);
+  posAttr.setY(i, y);
+  if (y < 24) colors.push(0.08, 0.35, 0.65);      // Wasser
+  else if (y < 42) colors.push(0.16, 0.52, 0.32); // Wiese
+  else colors.push(0.32, 0.45, 0.38);             // Hügel
+}
+gGeo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+gGeo.computeVertexNormals();
+scene.add(new THREE.Mesh(gGeo, new THREE.MeshLambertMaterial({ vertexColors: true })));
+
+// Hindernisse (Berge & Wolkenkratzer)
+const mMat = new THREE.MeshLambertMaterial({ color: 0x4b586e });
+const snowMat = new THREE.MeshLambertMaterial({ color: 0xeef5ff });
+const bMat = new THREE.MeshLambertMaterial({ color: 0x263849 });
+T.obs.forEach(o => {
+  if (o.k === 'm') {
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(o.r, o.h, 7), mMat);
+    cone.position.set(o.x, o.h / 2, o.z);
+    scene.add(cone);
+    const cap = new THREE.Mesh(new THREE.ConeGeometry(o.r * 0.38, o.h * 0.38, 7), snowMat);
+    cap.position.set(o.x, o.h * 0.81, o.z);
+    scene.add(cap);
+  } else {
+    const box = new THREE.Mesh(new THREE.BoxGeometry(o.r * 1.6, o.h, o.r * 1.6), bMat);
+    box.position.set(o.x, o.h / 2, o.z);
+    scene.add(box);
+  }
+});
+
+// Checkpoints (Ringe) & Boost-Ringe
+const cpMeshes = [];
+const cpGeo = new THREE.TorusGeometry(T.R * 0.72, 2.6, 10, 32);
+T.pts.forEach((p, idx) => {
+  const next = T.pts[(idx + 1) % T.N];
+  const m = new THREE.Mesh(cpGeo, new THREE.MeshBasicMaterial({ color: idx === 0 ? 0x00ff88 : 0x38b6ff }));
+  m.position.set(p.x, p.y, p.z);
+  m.lookAt(next.x, next.y, next.z);
+  scene.add(m);
+  cpMeshes.push(m);
+});
+
+const brGeo = new THREE.TorusGeometry(24, 1.8, 8, 24);
+const brMat = new THREE.MeshBasicMaterial({ color: 0xff9f1c });
+T.bring.forEach((b, idx) => {
+  const next = T.pts[(idx + 1) % T.N];
+  const m = new THREE.Mesh(brGeo, brMat);
+  m.position.set(b.x, b.y, b.z);
+  m.lookAt(next.x, next.y, next.z);
+  scene.add(m);
+});
+
+// Powerup-Objekte in der 3D-Welt
+const puMeshes = [];
+const puColors = { turbo: 0xff5e3a, shield: 0x00e5ff, magnet: 0xd500f9 };
+T.powerups.forEach(pu => {
+  const m = new THREE.Mesh(
+    new THREE.OctahedronGeometry(11, 0),
+    new THREE.MeshBasicMaterial({ color: puColors[pu.type], wireframe: false })
+  );
+  m.position.set(pu.x, pu.y, pu.z);
+  m.userData = { ...pu, cooldown: 0 };
+  scene.add(m);
+  puMeshes.push(m);
+});
+
+// ==========================================
+// 4. 3D-FLUGZEUG-GENERATOR (3 MODELLE + FARBEN)
+// ==========================================
+function buildPlaneMesh(planeId, liveryIdx) {
+  const liv = LIVERIES[liveryIdx] || LIVERIES[0];
+  const group = new THREE.Group();
+  const mainMat = new THREE.MeshLambertMaterial({ color: liv.main });
+  const accMat = new THREE.MeshLambertMaterial({ color: liv.accent });
+  const glassMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+
+  // Rumpf
+  const body = new THREE.Mesh(new THREE.ConeGeometry(1.7, 13, 8), mainMat);
+  body.rotation.x = -Math.PI / 2;
+  group.add(body);
+
+  // Cockpit
+  const cockpit = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.1, 3.2), glassMat);
+  cockpit.position.set(0, 0.9, -1.2);
+  group.add(cockpit);
+
+  if (planeId === 'viper') {
+    // Vorwärts gepfeilte Flügel
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(15, 0.25, 2.6), accMat);
+    wing.position.set(0, 0, -0.5);
+    group.add(wing);
+    const canard = new THREE.Mesh(new THREE.BoxGeometry(6, 0.2, 1.4), mainMat);
+    canard.position.set(0, 0.2, -3.5);
+    group.add(canard);
+  } else if (planeId === 'nova') {
+    // Delta-Jet
+    const delta = new THREE.Mesh(new THREE.ConeGeometry(7.5, 11, 3), mainMat);
+    delta.rotation.x = -Math.PI / 2;
+    delta.scale.set(1, 0.06, 1);
+    delta.position.set(0, 0, 1);
+    group.add(delta);
+    const stripe = new THREE.Mesh(new THREE.BoxGeometry(9, 0.3, 1.2), accMat);
+    stripe.position.set(0, 0.1, 2.5);
+    group.add(stripe);
+  } else {
+    // F-16 Falcon Standard
+    const wing = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.28, 3.0), mainMat);
+    wing.position.set(0, 0, 0.5);
+    group.add(wing);
+    const tipL = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.4, 3.4), accMat);
+    tipL.position.set(-6.8, 0, 0.5);
+    const tipR = tipL.clone();
+    tipR.position.x = 6.8;
+    group.add(tipL, tipR);
+  }
+
+  // Heckflosse
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.3, 3.2, 2.4), accMat);
+  tail.position.set(0, 1.6, 4.5);
+  group.add(tail);
+
+  // Triebwerksflamme
+  const flame = new THREE.Mesh(
+    new THREE.ConeGeometry(0.9, 4.5, 8),
+    new THREE.MeshBasicMaterial({ color: 0xffaa00 })
+  );
+  flame.rotation.x = Math.PI / 2;
+  flame.position.set(0, 0, 8.2);
+  group.add(flame);
+  group.userData.flame = flame;
+
+  // Schild-Bubble für Powerup
+  const shield = new THREE.Mesh(
+    new THREE.SphereGeometry(8.5, 16, 16),
+    new THREE.MeshBasicMaterial({ color: 0x00e5ff, wireframe: true, transparent: true, opacity: 0.45 })
+  );
+  shield.visible = false;
+  group.add(shield);
+  group.userData.shield = shield;
+
+  return group;
+}
+
+// ==========================================
+// 5. SERVERLOSER WEBRTC P2P MULTIPLAYER
+// ==========================================
+let pc = null, dc = null, isP2PHost = false, p2pConnected = false;
+const remotePlayer = { active: false, name: 'Mitspieler', mesh: null, pos: new THREE.Vector3(), quat: new THREE.Quaternion(), cp: 0, lap: 0, fin: null };
+
+function setupPeer(host) {
+  isP2PHost = host;
+  p2pConnected = false;
+  if (pc) pc.close();
+  pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+
+  const wireChannel = ch => {
+    dc = ch;
+    dc.onopen = () => {
+      p2pConnected = true;
+      document.getElementById('p2pState').textContent = 'Verbunden! Bereit zum Start.';
+      document.getElementById('bStartP2P').disabled = !isP2PHost;
+      if (!isP2PHost) document.getElementById('p2pState').textContent = 'Verbunden! Warte auf Host-Start...';
+      dc.send(JSON.stringify({ t: 'hello', name: cfg.name, pl: cfg.pl, lv: cfg.lv }));
+    };
+    dc.onmessage = e => {
+      const m = JSON.parse(e.data);
+      if (m.t === 'hello') {
+        remotePlayer.name = m.name || 'Mitspieler';
+        if (remotePlayer.mesh) scene.remove(remotePlayer.mesh);
+        remotePlayer.mesh = buildPlaneMesh(m.pl, m.lv);
+        remotePlayer.active = true;
+        scene.add(remotePlayer.mesh);
+      } else if (m.t === 'start') {
+        startRace('p2p');
+      } else if (m.t === 'st') {
+        remotePlayer.pos.set(m.p[0], m.p[1], m.p[2]);
+        remotePlayer.quat.set(m.q[0], m.q[1], m.q[2], m.q[3]);
+        remotePlayer.cp = m.c;
+        remotePlayer.lap = m.l;
+        remotePlayer.fin = m.f;
+      }
+    };
+  };
+
+  if (host) {
+    wireChannel(pc.createDataChannel('skyrace'));
+    pc.createOffer().then(o => pc.setLocalDescription(o));
+  } else {
+    pc.ondatachannel = e => wireChannel(e.channel);
+  }
+
+  pc.onicecandidate = e => {
+    if (!e.candidate && pc.localDescription) {
+      document.getElementById('outCode').value = btoa(JSON.stringify(pc.localDescription));
+    }
+  };
+}
+
+// ==========================================
+// 6. SPIEL-LOGIK, PHYSIK, KI & POWERUPS
+// ==========================================
+let mode = 'solo', running = false, paused = false, tStart = 0, countdown = 0;
+let myMesh = null, bots = [];
+const player = {
+  pos: new THREE.Vector3(), quat: new THREE.Quaternion(),
+  speed: 140, boost: 100, cp: 0, lap: 0, fin: null,
+  activePu: null, puTimer: 0
+};
+
+function spawnEntities() {
+  if (myMesh) scene.remove(myMesh);
+  bots.forEach(b => scene.remove(b.mesh));
+  bots = [];
+
+  myMesh = buildPlaneMesh(cfg.pl, cfg.lv);
+  scene.add(myMesh);
+
+  const mySlotIdx = (mode === 'p2p' && !isP2PHost) ? 1 : 0;
+  const s0 = T.slot(mySlotIdx);
+  player.pos.set(s0.x, s0.y, s0.z);
+  player.quat.set(0, 0, 0, 1);
+  const firstPt = T.pts[0];
+  myMesh.position.copy(player.pos);
+  myMesh.lookAt(firstPt.x, firstPt.y, firstPt.z);
+  player.quat.copy(myMesh.quaternion);
+
+  player.speed = 130; player.boost = 100; player.cp = 0; player.lap = 0; player.fin = null;
+  player.activePu = null; player.puTimer = 0;
+
+  if (mode === 'p2p' && remotePlayer.mesh) {
+    const rSlot = T.slot(isP2PHost ? 1 : 0);
+    remotePlayer.pos.set(rSlot.x, rSlot.y, rSlot.z);
+    remotePlayer.mesh.position.copy(remotePlayer.pos);
+    remotePlayer.mesh.lookAt(firstPt.x, firstPt.y, firstPt.z);
+    remotePlayer.quat.copy(remotePlayer.mesh.quaternion);
+    remotePlayer.cp = 0; remotePlayer.lap = 0; remotePlayer.fin = null;
+  }
+
+  if (mode === 'solo') {
+    const diffMult = cfg.diff === 'easy' ? 0.84 : cfg.diff === 'hard' ? 1.04 : 0.94;
+    const botNames = ['Maverick', 'Valkyrie', 'Phoenix', 'Falcon-X'];
+    for (let i = 0; i < 4; i++) {
+      const bSlot = T.slot(i + 1);
+      const bMesh = buildPlaneMesh(PLANES[i % 3].id, (i + 1) % LIVERIES.length);
+      bMesh.position.set(bSlot.x, bSlot.y, bSlot.z);
+      scene.add(bMesh);
+      bots.push({
+        name: botNames[i], mesh: bMesh,
+        pos: new THREE.Vector3(bSlot.x, bSlot.y, bSlot.z),
+        quat: new THREE.Quaternion(),
+        speed: (185 + i * 5) * diffMult, cp: 0, lap: 0, fin: null
+      });
+    }
+  }
+}
+
+function showScreen(id) {
+  document.querySelectorAll('.scr').forEach(s => s.classList.remove('on'));
+  if (id) document.getElementById(id).classList.add('on');
+}
+
+function startRace(selectedMode) {
+  mode = selectedMode;
+  cfg.name = document.getElementById('name').value.trim() || 'Pilot';
+  saveCfg();
+  spawnEntities();
+  showScreen(null);
+  document.getElementById('hud').style.display = 'block';
+  paused = false;
+  running = true;
+  countdown = mode === 'train' ? 0 : 3.0;
+  tStart = performance.now();
+  updateTouchVisibility();
+}
+
+// Eingaben (Tastatur & Touch)
+const keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if (e.code === 'Escape' && running) togglePause();
+});
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+let stickX = 0, stickY = 0, touchBoost = false, touchBrake = false;
+const stickEl = document.getElementById('stick'), knobEl = document.getElementById('knob');
+stickEl.addEventListener('touchmove', e => {
+  e.preventDefault();
+  const t = e.targetTouches[0], r = stickEl.getBoundingClientRect();
+  const dx = (t.clientX - (r.left + r.width / 2)) / (r.width / 2);
+  const dy = (t.clientY - (r.top + r.height / 2)) / (r.height / 2);
+  const len = Math.hypot(dx, dy) || 1;
+  stickX = len > 1 ? dx / len : dx;
+  stickY = len > 1 ? dy / len : dy;
+  knobEl.style.transform = `translate(${stickX * 38}px, ${stickY * 38}px)`;
+}, { passive: false });
+stickEl.addEventListener('touchend', () => { stickX = 0; stickY = 0; knobEl.style.transform = ''; });
+
+const bindBtn = (id, fn) => {
+  const el = document.getElementById(id);
+  el.addEventListener('touchstart', e => { e.preventDefault(); el.classList.add('d'); fn(true); }, { passive: false });
+  el.addEventListener('touchend', () => { el.classList.remove('d'); fn(false); });
+};
+bindBtn('bBoost', v => touchBoost = v);
+bindBtn('bBrake', v => touchBrake = v);
+
+function updateTouchVisibility() {
+  const isTouch = cfg.touch === 'on' || (cfg.touch === 'auto' && ('ontouchstart' in window || navigator.maxTouchPoints > 0));
+  document.body.classList.toggle('touch', isTouch);
+}
+
+function togglePause() {
+  paused = !paused;
+  showScreen(paused ? 'pause' : null);
+}
+
+// ==========================================
+// 7. HAUPTSCHLEIFE (60 FPS)
+// ==========================================
+let lastT = performance.now(), netTimer = 0;
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+
+  // Powerups rotieren lassen
+  puMeshes.forEach(m => {
+    m.rotation.y += dt * 2.5;
+    if (m.userData.cooldown > 0) {
+      m.userData.cooldown -= dt;
+      m.visible = m.userData.cooldown <= 0;
+    }
+  });
+
+  if (!running || paused) {
+    // Menü-Hintergrundkamera
+    const t = now * 0.0002;
+    camera.position.set(Math.cos(t) * 1100, 360, Math.sin(t) * 900);
+    camera.lookAt(0, 180, 0);
+    renderer.render(scene, camera);
+    return;
+  }
+
+  if (countdown > 0) {
+    countdown -= dt;
+    document.getElementById('big').textContent = countdown > 0 ? Math.ceil(countdown) : 'GO!';
+    if (countdown <= 0) { tStart = now; setTimeout(() => document.getElementById('big').textContent = '', 800); }
+  } else {
+    const spec = PLANES.find(p => p.id === cfg.pl) || PLANES[0];
+    const pitchIn = (keys['KeyS'] || keys['ArrowDown'] ? 1 : 0) - (keys['KeyW'] || keys['ArrowUp'] ? 1 : 0) - stickY;
+    const rollIn = (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) - (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - stickX;
+    const boosting = (keys['Space'] || touchBoost) && player.boost > 2;
+    const braking = keys['ShiftLeft'] || keys['ShiftRight'] || touchBrake;
+
+    // Powerup-Timer
+    if (player.puTimer > 0) {
+      player.puTimer -= dt;
+      if (player.puTimer <= 0) {
+        player.activePu = null;
+        myMesh.userData.shield.visible = false;
+      }
+    }
+
+    // Rotation (Pitch, Roll & automatisches Gieren durch Kurvenlage)
+    const qPitch = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), pitchIn * spec.turn * dt);
+    const qRoll = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), rollIn * (spec.turn + 0.6) * dt);
+    player.quat.multiply(qPitch).multiply(qRoll).normalize();
+
+    const euler = new THREE.Euler().setFromQuaternion(player.quat, 'YXZ');
+    const qYaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.sin(euler.z) * 1.15 * dt);
+    player.quat.premultiply(qYaw).normalize();
+
+    // Geschwindigkeit & Boost
+    let targetSpd = spec.speed;
+    if (boosting) {
+      targetSpd *= spec.boost;
+      player.boost = Math.max(0, player.boost - 32 * dt);
+    } else {
+      player.boost = Math.min(100, player.boost + 14 * dt);
+    }
+    if (braking) targetSpd *= 0.55;
+    if (player.activePu === 'turbo') targetSpd *= 1.45;
+
+    player.speed += (targetSpd - player.speed) * 4 * dt;
+    const forward = new THREE.Vector3(0, 0, -1).applyQuaternion(player.quat);
+    player.pos.addScaledVector(forward, player.speed * dt);
+
+    // Boden & Hindernis-Kollision (Schild schützt!)
+    const gH = T.ground(player.pos.x, player.pos.z) + 6;
+    let crashed = player.pos.y < gH;
+    for (const o of T.obs) {
+      if (player.pos.y < o.h && Math.hypot(player.pos.x - o.x, player.pos.z - o.z) < o.r) {
+        crashed = true; break;
+      }
+    }
+    if (crashed) {
+      if (player.activePu === 'shield') {
+        player.pos.y = Math.max(player.pos.y + 25, gH + 20);
+      } else {
+        const ref = T.pts[(player.cp + T.N - 1) % T.N];
+        player.pos.set(ref.x, ref.y + 15, ref.z);
+        player.speed = 90;
+      }
+    }
+
+    // Boost-Ringe prüfen
+    for (const b of T.bring) {
+      if (player.pos.distanceTo(b) < 28) {
+        player.boost = 100;
+        player.speed = Math.max(player.speed, spec.speed * 1.65);
+      }
+    }
+
+    // Powerups einsammeln
+    const pickupR = player.activePu === 'magnet' ? 52 : 20;
+    for (const m of puMeshes) {
+      if (m.visible && player.pos.distanceTo(m.position) < pickupR) {
+        m.visible = false;
+        m.userData.cooldown = 12;
+        player.activePu = m.userData.type;
+        player.puTimer = 7.0;
+        if (player.activePu === 'turbo') player.boost = 100;
+        myMesh.userData.shield.visible = (player.activePu === 'shield');
+      }
+    }
+
+    // Checkpoints & Runden
+    if (mode !== 'train' && !player.fin) {
+      const targetCp = T.pts[player.cp];
+      if (player.pos.distanceTo(targetCp) < T.R) {
+        cpMeshes[player.cp].material.color.setHex(0x38b6ff);
+        player.cp++;
+        if (player.cp >= T.N) {
+          player.cp = 0;
+          player.lap++;
+          if (player.lap >= T.LAPS) {
+            player.fin = (now - tStart) / 1000;
+            cfg.pts += 100;
+            saveCfg();
+            finishRace();
+          }
+        }
+        cpMeshes[player.cp].material.color.setHex(0x00ff88);
+      }
+    }
+
+    // KI-Gegner bewegen
+    bots.forEach(b => {
+      if (b.fin) return;
+      const target = T.pts[b.cp];
+      const desired = new THREE.Vector3().subVectors(target, b.pos).normalize();
+      const targetQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, -1), desired);
+      b.quat.slerp(targetQ, 2.4 * dt);
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(b.quat);
+      b.pos.addScaledVector(fwd, b.speed * dt);
+      b.mesh.position.copy(b.pos);
+      b.mesh.quaternion.copy(b.quat);
+      if (b.pos.distanceTo(target) < T.R) {
+        b.cp++;
+        if (b.cp >= T.N) {
+          b.cp = 0;
+          b.lap++;
+          if (b.lap >= T.LAPS) b.fin = (now - tStart) / 1000;
+        }
+      }
+    });
+
+    // P2P State senden (20x pro Sekunde)
+    if (mode === 'p2p' && dc && dc.readyState === 'open') {
+      netTimer += dt;
+      if (netTimer > 0.05) {
+        netTimer = 0;
+        dc.send(JSON.stringify({
+          t: 'st',
+          p: [player.pos.x, player.pos.y, player.pos.z],
+          q: [player.quat.x, player.quat.y, player.quat.z, player.quat.w],
+          c: player.cp, l: player.lap, f: player.fin
+        }));
+      }
+    }
+  }
+
+  // Meshes & Kamera aktualisieren
+  myMesh.position.copy(player.pos);
+  myMesh.quaternion.copy(player.quat);
+  myMesh.userData.flame.scale.setScalar(0.8 + Math.random() * 0.5);
+
+  if (mode === 'p2p' && remotePlayer.mesh) {
+    remotePlayer.mesh.position.lerp(remotePlayer.pos, 0.25);
+    remotePlayer.mesh.quaternion.slerp(remotePlayer.quat, 0.25);
+  }
+
+  const camOffset = new THREE.Vector3(0, 5.5, 21).applyQuaternion(player.quat);
+  camera.position.lerp(player.pos.clone().add(camOffset), 0.22);
+  const lookTarget = player.pos.clone().add(new THREE.Vector3(0, 1.5, -35).applyQuaternion(player.quat));
+  camera.lookAt(lookTarget);
+
+  // HUD aktualisieren
+  document.getElementById('spd').textContent = Math.round(player.speed * 3.6) + ' km/h';
+  document.getElementById('lap').textContent = mode === 'train' ? 'Freies Training' : `Runde ${Math.min(player.lap + 1, T.LAPS)}/${T.LAPS} · CP ${player.cp}/${T.N}`;
+  document.getElementById('tm').textContent = mode === 'train' ? '' : ((now - tStart) / 1000).toFixed(1) + ' s';
+  document.getElementById('bar').style.width = player.boost + '%';
+
+  const puLabels = { turbo: '⚡ TURBO AKTIV', shield: '🛡️ SCHILD AKTIV', magnet: '🧲 MAGNET AKTIV' };
+  document.getElementById('puHud').textContent = player.activePu ? `${puLabels[player.activePu]} (${player.puTimer.toFixed(1)}s)` : '';
+
+  if (mode !== 'train') {
+    const all = [{ name: cfg.name, score: player.lap * 100 + player.cp }];
+    bots.forEach(b => all.push({ name: b.name, score: b.lap * 100 + b.cp }));
+    if (mode === 'p2p' && remotePlayer.active) all.push({ name: remotePlayer.name, score: remotePlayer.lap * 100 + remotePlayer.cp });
+    all.sort((a, b) => b.score - a.score);
+    const myRank = all.findIndex(x => x.name === cfg.name) + 1;
+    document.getElementById('rank').textContent = `Platz ${myRank}/${all.length}`;
+  } else {
+    document.getElementById('rank').textContent = '';
+  }
+
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(loop);
+
+function finishRace() {
+  running = false;
+  document.getElementById('hud').style.display = 'none';
+  const list = [{ name: cfg.name, time: player.fin }];
+  bots.forEach(b => list.push({ name: b.name, time: b.fin }));
+  if (mode === 'p2p' && remotePlayer.active) list.push({ name: remotePlayer.name, time: remotePlayer.fin });
+  list.sort((a, b) => (a.time ?? 9999) - (b.time ?? 9999));
+
+  document.getElementById('rlist').innerHTML = list.map((r, i) =>
+    `<div class="pl"><b>#${i + 1} ${r.name}</b><span>${r.time ? r.time.toFixed(2) + ' s' : 'Unterwegs...'}</span></div>`
+  ).join('');
+  showScreen('res');
+}
+
+// ==========================================
+// 8. UI & HANGAR EVENTS
+// ==========================================
+document.getElementById('name').value = cfg.name;
+function renderHangar() {
+  document.getElementById('pts').textContent = cfg.pts;
+  document.getElementById('planes').innerHTML = PLANES.map(p =>
+    `<div class="opt ${cfg.pl === p.id ? 'a' : ''}" data-pl="${p.id}"><div><b>${p.name}</b><br><small>${p.desc}</small></div><span>${cfg.pl === p.id ? '✓' : ''}</span></div>`
+  ).join('');
+  document.querySelectorAll('[data-pl]').forEach(el => el.onclick = () => { cfg.pl = el.dataset.pl; renderHangar(); });
+
+  document.getElementById('livs').innerHTML = LIVERIES.map((l, idx) =>
+    `<div class="sw ${cfg.lv === idx ? 'a' : ''}" data-lv="${idx}" title="${l.name}" style="background:#${l.main.toString(16).padStart(6, '0')};border-bottom:8px solid #${l.accent.toString(16).padStart(6, '0')}"></div>`
+  ).join('');
+  document.querySelectorAll('[data-lv]').forEach(el => el.onclick = () => { cfg.lv = +el.dataset.lv; renderHangar(); });
+  document.getElementById('diff').value = cfg.diff;
+  document.getElementById('touch').value = cfg.touch;
+}
+
+document.getElementById('bSolo').onclick = () => startRace('solo');
+document.getElementById('bTrain').onclick = () => startRace('train');
+document.getElementById('bHangar').onclick = () => { renderHangar(); showScreen('hangar'); };
+document.getElementById('bBack').onclick = () => {
+  cfg.diff = document.getElementById('diff').value;
+  cfg.touch = document.getElementById('touch').value;
+  saveCfg();
+  showScreen('menu');
+};
+
+// P2P UI Events
+document.getElementById('bP2pHost').onclick = () => {
+  document.getElementById('p2pTitle').textContent = 'Raum erstellen (Host)';
+  document.getElementById('p2pStep').textContent = '1. Diesen Code kopieren und dem Mitspieler senden:';
+  document.getElementById('p2pStep2').textContent = '2. Antwort-Code vom Mitspieler hier einfügen:';
+  document.getElementById('outCode').value = '';
+  document.getElementById('inCode').value = '';
+  document.getElementById('bStartP2P').style.display = 'block';
+  document.getElementById('bStartP2P').disabled = true;
+  setupPeer(true);
+  showScreen('p2p');
+};
+document.getElementById('bP2pJoin').onclick = () => {
+  document.getElementById('p2pTitle').textContent = 'Raum beitreten (Gast)';
+  document.getElementById('p2pStep').textContent = '2. Deinen Antwort-Code an den Host zurücksenden:';
+  document.getElementById('p2pStep2').textContent = '1. Zuerst Invite-Code vom Host hier einfügen:';
+  document.getElementById('outCode').value = '';
+  document.getElementById('inCode').value = '';
+  document.getElementById('bStartP2P').style.display = 'none';
+  setupPeer(false);
+  showScreen('p2p');
+};
+document.getElementById('bCopyOut').onclick = () => {
+  navigator.clipboard?.writeText(document.getElementById('outCode').value);
+};
+document.getElementById('bApplyIn').onclick = async () => {
+  try {
+    const desc = JSON.parse(atob(document.getElementById('inCode').value.trim()));
+    await pc.setRemoteDescription(desc);
+    if (!isP2PHost) {
+      const ans = await pc.createAnswer();
+      await pc.setLocalDescription(ans);
+    }
+    document.getElementById('p2pState').textContent = 'Verbindung wird aufgebaut...';
+  } catch (e) {
+    document.getElementById('p2pState').textContent = 'Ungültiger Code!';
+  }
+};
+document.getElementById('bStartP2P').onclick = () => {
+  if (dc && dc.readyState === 'open') dc.send(JSON.stringify({ t: 'start' }));
+  startRace('p2p');
+};
+document.getElementById('bLeaveP2P').onclick = () => { if (pc) pc.close(); showScreen('menu'); };
+
+// Pause & Ergebnis Events
+document.getElementById('bPause').onclick = togglePause;
+document.getElementById('bResume').onclick = togglePause;
+document.getElementById('bRestart').onclick = () => startRace(mode);
+document.getElementById('bQuit').onclick = () => { running = false; document.getElementById('hud').style.display = 'none'; showScreen('menu'); };
+document.getElementById('rAgain').onclick = () => startRace(mode);
+document.getElementById('rMenu').onclick = () => showScreen('menu');
+</script>
+</body>
+</html>
